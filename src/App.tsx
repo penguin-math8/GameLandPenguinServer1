@@ -20,32 +20,13 @@ import { SuggestGameModal } from './components/SuggestGameModal';
 import { GameStatusModal } from './components/GameStatusModal';
 import { TermsModal, TermsTab } from './components/TermsModal';
 import { ContactModal } from './components/ContactModal';
-import { AdminControlModal } from './components/AdminControlModal';
 import { PanicKeyModal } from './components/PanicKeyModal';
-import { UserProfileModal } from './components/UserProfileModal';
 import { StoreModal } from './components/StoreModal';
-import { VipLockModal } from './components/VipLockModal';
-import { VipLoungeModal } from './components/VipLoungeModal';
-import { AdminQuickDock } from './components/AdminQuickDock';
 import { DisguiseOverlay } from './components/DisguiseOverlay';
 import { ComingSoonSection } from './components/ComingSoonSection';
 import { getPanicSettings, applyTabMask, triggerPanicRedirect } from './utils/panicSettings';
-import { AuthEntry } from './components/AuthEntry';
-import {
-  getCurrentSessionUser,
-  logoutAccount,
-  processDailyLoginStreak,
-  UserAccount,
-  awardGamePoints,
-  syncUsersWithServer,
-} from './utils/auth';
-import {
-  emitSocketUserActivity,
-  getRealtimeSyncStatus,
-  RealtimeSyncStatus,
-  recoverLocalAccountsToServer,
-} from './utils/socketClient';
-import { recordFavoritesChange, evaluateTrophies } from './utils/trophies';
+import { awardGamePoints } from './utils/auth';
+import { recordFavoritesChange } from './utils/trophies';
 import { PenguinMascot } from './components/PenguinMascot';
 import { SnowfallEffect } from './components/SnowfallEffect';
 import { PebblesCornerHub } from './components/PebblesCornerHub';
@@ -62,7 +43,6 @@ import {
 } from 'lucide-react';
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [games, setGames] = useState<Game[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [selectedGame, setSelectedGame] = useState<Game | null>(null);
@@ -72,38 +52,12 @@ export default function App() {
   const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
   const [termsModalTab, setTermsModalTab] = useState<TermsTab>('all');
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
-  const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isPanicModalOpen, setIsPanicModalOpen] = useState(false);
-  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isStoreModalOpen, setIsStoreModalOpen] = useState(false);
-  const [isVipLoungeOpen, setIsVipLoungeOpen] = useState(false);
-  const [snowPartyActive, setSnowPartyActive] = useState(false);
-  const [banNotice, setBanNotice] = useState<string | null>(null);
-  const [realtimeStatus, setRealtimeStatus] = useState<RealtimeSyncStatus>(() => getRealtimeSyncStatus());
-
-  useEffect(() => {
-    void recoverLocalAccountsToServer();
-  }, []);
-
-  useEffect(() => {
-    syncUsersWithServer();
-  }, [currentUser, realtimeStatus.hasToken]);
-
-  useEffect(() => {
-    if (currentUser && realtimeStatus.hasToken) {
-      emitSocketUserActivity(selectedGame ? selectedGame.title : null);
-    }
-  }, [selectedGame, currentUser, realtimeStatus.hasToken]);
+  const [pointsVersion, setPointsVersion] = useState(0);
   const [pointsBanner, setPointsBanner] = useState<{ earned: number; total: number; multiplier: number; title: string } | null>(null);
   const [isDisguiseActive, setIsDisguiseActive] = useState(false);
-  const [vipLockedModalData, setVipLockedModalData] = useState<{
-    game?: Game | null;
-    itemName?: string | null;
-    requiredTier?: 'Gold' | 'Platinum' | 'Diamond';
-  } | null>(null);
   const [announcement, setAnnouncement] = useState<{ message: string; active: boolean }>({ message: '', active: false });
-
-  const isVipUser = !!(currentUser?.isVip || currentUser?.isAdmin);
 
   const [filterState, setFilterState] = useState<FilterState>({
     searchQuery: '',
@@ -115,14 +69,6 @@ export default function App() {
 
   // Initial Load & Panic Listener Setup
   useEffect(() => {
-    const active = getCurrentSessionUser();
-    if (active) {
-      const { user: processed } = processDailyLoginStreak(active);
-      setCurrentUser(processed);
-      evaluateTrophies(processed.username);
-    } else {
-      setCurrentUser(null);
-    }
     const loadedGames = getAllGames();
     setGames(loadedGames);
     setFavoriteIds(getFavoriteIds());
@@ -162,94 +108,31 @@ export default function App() {
       }
     };
 
-    // Real-time Server Coins & VIP listeners
-    const handleSessionCoinsUpdated = () => {
-      const updatedUser = getCurrentSessionUser();
-      if (updatedUser) {
-        setCurrentUser(updatedUser);
-      }
-    };
-    const handleSessionVipUpdated = () => {
-      const updatedUser = getCurrentSessionUser();
-      if (updatedUser) {
-        setCurrentUser(updatedUser);
-      }
-    };
-    const handleMassCoinsGranted = (e: any) => {
-      const updatedUser = getCurrentSessionUser();
-      if (updatedUser) {
-        setCurrentUser(updatedUser);
-      }
-      setPointsBanner({
-        earned: e.detail?.amount || 50,
-        total: updatedUser?.points || 0,
-        multiplier: 1,
-        title: e.detail?.note ? `Server Bonus: ${e.detail.note}` : 'GameLand Mass Airdrop Bonus!',
-      });
-    };
-
-    const handleSessionBanned = (e: Event) => {
-      const customEvent = e as CustomEvent<{ message?: string }>;
-      logoutAccount();
-      setSelectedGame(null);
-      setIsAdminModalOpen(false);
-      setIsProfileModalOpen(false);
-      setIsStoreModalOpen(false);
-      setIsVipLoungeOpen(false);
-      setCurrentUser(null);
-      setBanNotice(
-        customEvent.detail?.message ||
-          '⛔ Your account has been banned or suspended by an administrator.'
-      );
-    };
-
-    const handleRealtimeStatusUpdate = (e: Event) => {
-      const customEvent = e as CustomEvent<RealtimeSyncStatus>;
-      if (customEvent.detail) {
-        setRealtimeStatus(customEvent.detail);
-      }
-    };
-
-    window.addEventListener('gameland_session_coins_updated', handleSessionCoinsUpdated);
-    window.addEventListener('gameland_session_vip_updated', handleSessionVipUpdated);
-    window.addEventListener('gameland_mass_coins_granted', handleMassCoinsGranted);
-    window.addEventListener('gameland_session_banned', handleSessionBanned);
-    window.addEventListener('gameland_realtime_status_update', handleRealtimeStatusUpdate);
-
     const handleOpenStoreModal = () => setIsStoreModalOpen(true);
+    const handlePointsUpdated = () => setPointsVersion((v) => v + 1);
     window.addEventListener('gameland_open_store_modal', handleOpenStoreModal);
+    window.addEventListener('gameland_snacks_updated', handlePointsUpdated);
+    window.addEventListener('gameland_guest_points_updated', handlePointsUpdated);
 
     window.addEventListener('keydown', handleGlobalKeyDown, { capture: true });
     return () => {
       window.removeEventListener('keydown', handleGlobalKeyDown, { capture: true });
-      window.removeEventListener('gameland_session_coins_updated', handleSessionCoinsUpdated);
-      window.removeEventListener('gameland_session_vip_updated', handleSessionVipUpdated);
-      window.removeEventListener('gameland_mass_coins_granted', handleMassCoinsGranted);
-      window.removeEventListener('gameland_session_banned', handleSessionBanned);
-      window.removeEventListener('gameland_realtime_status_update', handleRealtimeStatusUpdate);
       window.removeEventListener('gameland_open_store_modal', handleOpenStoreModal);
+      window.removeEventListener('gameland_snacks_updated', handlePointsUpdated);
+      window.removeEventListener('gameland_guest_points_updated', handlePointsUpdated);
     };
   }, []);
-
-  const handleSignOut = () => {
-    logoutAccount();
-    setCurrentUser(null);
-  };
 
   // Toggle Favorite
   const handleToggleFavorite = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     const updated = toggleFavoriteId(id);
     setFavoriteIds(updated);
-    recordFavoritesChange(updated.length, currentUser?.username);
+    recordFavoritesChange(updated.length);
   };
 
   // Select Game to Play
   const handleSelectGame = (game: Game) => {
-    if (game.isVipExclusive && !isVipUser) {
-      setVipLockedModalData({ game, itemName: game.title, requiredTier: game.vipLevel || 'Gold' });
-      return;
-    }
     trackGamePlay(game.id, game.title, game.category);
     const updatedCount = incrementPlayCount(game.id);
     const updatedGame = { ...game, playCount: updatedCount };
@@ -259,11 +142,9 @@ export default function App() {
     );
     addRecentlyPlayedId(game.id);
 
-    // Award Points for playing game!
-    const ptsResult = awardGamePoints(currentUser?.username, 1);
-    if (ptsResult.user) {
-      setCurrentUser(ptsResult.user);
-    }
+    // Award local guest points for playing game
+    const ptsResult = awardGamePoints(undefined, 1);
+    setPointsVersion((v) => v + 1);
     if (ptsResult.earned > 0) {
       setPointsBanner({
         earned: ptsResult.earned,
@@ -344,18 +225,6 @@ export default function App() {
       .slice(0, 8);
   }, [games]);
 
-  if (!currentUser) {
-    return (
-      <AuthEntry
-        initialErrorMessage={banNotice}
-        onLoginSuccess={(user) => {
-          setBanNotice(null);
-          setCurrentUser(user);
-        }}
-      />
-    );
-  }
-
   return (
     <div className="min-h-screen min-h-[100dvh] w-full bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-cyan-500 selection:text-slate-950 overflow-x-hidden">
       
@@ -387,28 +256,9 @@ export default function App() {
           setIsTermsModalOpen(true);
         }}
         onOpenContact={() => setIsContactModalOpen(true)}
-        onOpenAdmin={() => setIsAdminModalOpen(true)}
         onOpenPanicKey={() => setIsPanicModalOpen(true)}
-        onOpenProfile={() => setIsProfileModalOpen(true)}
         onOpenStore={() => setIsStoreModalOpen(true)}
-        onOpenVipLounge={() => {
-          const isVip = !!(
-            currentUser?.isVip ||
-            currentUser?.isAdmin ||
-            currentUser?.username?.toLowerCase() === 'pebblesthepenguinishaany83'
-          );
-          if (isVip) {
-            setIsVipLoungeOpen(true);
-          } else {
-            setVipLockedModalData({
-              game: null,
-              itemName: 'VIP Elite Lounge',
-              requiredTier: 'Gold',
-            });
-          }
-        }}
-        currentUser={currentUser}
-        onSignOut={handleSignOut}
+        pointsVersion={pointsVersion}
       />
 
       {/* Main Container Layout */}
@@ -434,10 +284,8 @@ export default function App() {
           }}
           onOpenContact={() => setIsContactModalOpen(true)}
           onOpenPanicKey={() => setIsPanicModalOpen(true)}
-          onOpenProfile={() => setIsProfileModalOpen(true)}
           onOpenStore={() => setIsStoreModalOpen(true)}
-          currentUser={currentUser}
-          onSignOut={handleSignOut}
+          pointsVersion={pointsVersion}
         />
 
         {/* Floating Open Sidebar Button when closed */}
@@ -455,6 +303,7 @@ export default function App() {
 
         {/* Content View Area */}
         <main className="flex-1 p-4 sm:p-6 space-y-6 overflow-x-hidden">
+
           {/* If a game is selected, show Game Player View */}
           {selectedGame ? (
             <GamePlayer
@@ -465,7 +314,7 @@ export default function App() {
               relatedGames={games.filter((g) => g.id !== selectedGame.id && g.category === selectedGame.category).slice(0, 4)}
               onSelectGame={handleSelectGame}
               favoriteIds={favoriteIds}
-              currentUser={currentUser}
+              currentUser={null}
             />
           ) : (
             <>
@@ -527,7 +376,7 @@ export default function App() {
                           size="lg"
                           interactive
                           showSpeechBubble={false}
-                          currentUser={currentUser}
+                          currentUser={null}
                           onOpenStore={() => setIsStoreModalOpen(true)}
                           showFeedControls
                         />
@@ -631,13 +480,10 @@ export default function App() {
                       key={game.id}
                       game={game}
                       isFavorite={favoriteIds.includes(game.id)}
-                      isVipUser={isVipUser}
-                      currentUser={currentUser}
+                      isVipUser={true}
+                      currentUser={null}
                       onSelectGame={handleSelectGame}
                       onToggleFavorite={handleToggleFavorite}
-                      onVipLockClick={(g) =>
-                        setVipLockedModalData({ game: g, itemName: g.title, requiredTier: g.vipLevel || 'Gold' })
-                      }
                     />
                   ))}
                 </div>
@@ -751,7 +597,7 @@ export default function App() {
       <SuggestGameModal
         isOpen={isSuggestModalOpen}
         onClose={() => setIsSuggestModalOpen(false)}
-        currentUser={currentUser}
+        currentUser={null}
       />
 
       {/* Game Status Spreadsheet Modal */}
@@ -775,14 +621,6 @@ export default function App() {
         onOpenSuggestForm={() => setIsSuggestModalOpen(true)}
       />
 
-      {/* Admin Control Panel Modal */}
-      <AdminControlModal
-        isOpen={isAdminModalOpen}
-        onClose={() => setIsAdminModalOpen(false)}
-        onGamesUpdated={() => setGames(getAllGames())}
-        onAnnouncementUpdated={() => setAnnouncement(getSiteAnnouncement())}
-      />
-
       {/* Panic Key Modal */}
       <PanicKeyModal
         isOpen={isPanicModalOpen}
@@ -790,45 +628,13 @@ export default function App() {
         onTriggerDisguise={() => setIsDisguiseActive(true)}
       />
 
-      {/* User Profile & Avatar Settings Modal */}
-      {currentUser && (
-        <UserProfileModal
-          isOpen={isProfileModalOpen}
-          onClose={() => setIsProfileModalOpen(false)}
-          currentUser={currentUser}
-          onUserUpdated={(updatedUser) => setCurrentUser(updatedUser)}
-          onOpenStore={() => setIsStoreModalOpen(true)}
-        />
-      )}
-
       {/* Gameland Point Shop & Store Modal */}
       <StoreModal
         isOpen={isStoreModalOpen}
         onClose={() => setIsStoreModalOpen(false)}
-        currentUser={currentUser}
-        onUserUpdated={(updated) => setCurrentUser(updated)}
+        currentUser={null}
+        onUserUpdated={() => setPointsVersion((v) => v + 1)}
       />
-
-      {/* VIP Elite Lounge & Customizer Modal */}
-      <VipLoungeModal
-        isOpen={isVipLoungeOpen}
-        onClose={() => setIsVipLoungeOpen(false)}
-        currentUser={currentUser}
-        onUserUpdated={(updated) => setCurrentUser(updated)}
-        onOpenStore={() => setIsStoreModalOpen(true)}
-      />
-
-      {/* Floating Admin Quick Control Dock */}
-      <AdminQuickDock
-        currentUser={currentUser}
-        onOpenAdminModal={() => setIsAdminModalOpen(true)}
-        onTriggerSnowstorm={() => setSnowPartyActive((prev) => !prev)}
-      />
-
-      {/* Admin Triggered Snowstorm Party Effect */}
-      {snowPartyActive && (
-        <SnowfallEffect density={75} className="pointer-events-none fixed inset-0 z-50" />
-      )}
 
       {/* Points Award Floating Toast Banner */}
       {pointsBanner && (
@@ -886,31 +692,11 @@ export default function App() {
         <DisguiseOverlay onExit={() => setIsDisguiseActive(false)} />
       )}
 
-      {/* VIP Exclusive Locked Modal */}
-      <VipLockModal
-        isOpen={!!vipLockedModalData}
-        onClose={() => setVipLockedModalData(null)}
-        game={vipLockedModalData?.game || null}
-        itemName={vipLockedModalData?.itemName || null}
-        requiredTier={vipLockedModalData?.requiredTier || 'Gold'}
-        currentUser={currentUser}
-        onOpenAdminModal={currentUser?.isAdmin ? () => setIsAdminModalOpen(true) : undefined}
-        onOpenProfile={currentUser ? () => setIsProfileModalOpen(true) : undefined}
-        onOpenStore={() => setIsStoreModalOpen(true)}
-      />
-
       {/* Unified Bottom-Right Sight: Pebbles Says + Pebbles Jokes + Background Music Player */}
       <PebblesCornerHub
-        currentUser={currentUser}
-        onUserUpdated={(updated) => setCurrentUser(updated)}
+        currentUser={null}
         onOpenStore={() => setIsStoreModalOpen(true)}
         onOpenPanicModal={() => setIsPanicModalOpen(true)}
-        onOpenVipModal={(trackTitle, requiredTier) =>
-          setVipLockedModalData({
-            itemName: trackTitle ? `"${trackTitle}" Track` : 'VIP Exclusive Music Track',
-            requiredTier: requiredTier || 'Gold',
-          })
-        }
       />
 
     </div>

@@ -17,7 +17,6 @@ import {
   Activity,
   ShieldCheck,
   Mail,
-  LogOut,
   Snowflake,
   ShieldAlert,
   Rocket,
@@ -26,9 +25,8 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { CategoryType, FilterState } from '../types';
-import { UserAccount, getUserPoints } from '../utils/auth';
+import { getUserPoints } from '../utils/auth';
 import { PenguinMascot } from './PenguinMascot';
-import { getAvatarById } from '../utils/penguinAvatars';
 
 interface SidebarProps {
   filterState: FilterState;
@@ -43,10 +41,8 @@ interface SidebarProps {
   onOpenTerms?: () => void;
   onOpenContact?: () => void;
   onOpenPanicKey?: () => void;
-  onOpenProfile?: () => void;
   onOpenStore?: () => void;
-  currentUser?: UserAccount | null;
-  onSignOut?: () => void;
+  pointsVersion?: number;
 }
 
 const CATEGORY_ITEMS: { name: CategoryType; icon: React.ReactNode; color: string }[] = [
@@ -75,14 +71,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenTerms,
   onOpenContact,
   onOpenPanicKey,
-  onOpenProfile,
   onOpenStore,
-  currentUser,
-  onSignOut,
+  pointsVersion,
 }) => {
   if (!isOpen) return null;
 
-  const currentPoints = getUserPoints(currentUser);
+  void pointsVersion;
+  const currentPoints = getUserPoints(null);
 
   return (
     <aside className="w-full md:w-64 bg-slate-900/60 border-b md:border-b-0 md:border-r border-slate-800/80 p-4 flex flex-col justify-between shrink-0 transition-all">
@@ -360,47 +355,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           )}
 
-          {currentUser && onSignOut && (() => {
-            const sidebarAvatar = getAvatarById(currentUser.avatar);
-
-            return (
-              <div className="pt-3 border-t border-slate-800 space-y-2">
-                <button
-                  type="button"
-                  onClick={onOpenProfile}
-                  className="w-full p-2.5 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-cyan-500/40 flex items-center justify-between text-left transition-all group"
-                  id="sidebar-user-profile-btn"
-                  title="Customize penguin avatar icon & settings"
-                >
-                  <div className="flex items-center gap-2 overflow-hidden">
-                    <div className={`w-7 h-7 rounded-lg ${sidebarAvatar.bgColor} border ${sidebarAvatar.borderColor} flex items-center justify-center text-sm shrink-0 overflow-hidden group-hover:scale-105 transition-transform`}>
-                      {sidebarAvatar.imageUrl ? (
-                        <img src={sidebarAvatar.imageUrl} alt={currentUser.username} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                      ) : (
-                        <span>{sidebarAvatar.emoji}</span>
-                      )}
-                    </div>
-                    <div className="truncate">
-                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Signed In As</p>
-                      <p className="text-xs font-bold text-slate-100 truncate group-hover:text-cyan-300 transition-colors">{currentUser.username}</p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold text-cyan-400 px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/20 shrink-0">
-                    Avatar
-                  </span>
-                </button>
-
-                <button
-                  onClick={onSignOut}
-                  className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20 transition-all"
-                  id="sidebar-signout-btn"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Sign Out</span>
-                </button>
-              </div>
-            );
-          })()}
         </div>
 
       </div>

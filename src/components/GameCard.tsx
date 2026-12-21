@@ -1,8 +1,8 @@
 import React from 'react';
-import { Play, Star, Heart, Flame, Eye, Sparkles, Crown, Lock } from 'lucide-react';
+import { Play, Star, Heart, Flame, Eye, Sparkles, Crown } from 'lucide-react';
 import { Game } from '../types';
 import { formatPlayCount } from '../data/gamesData';
-import { UserAccount, hasVipAccess, getCurrentSessionUser } from '../utils/auth';
+import { UserAccount } from '../utils/auth';
 
 interface GameCardProps {
   game: Game;
@@ -17,22 +17,13 @@ interface GameCardProps {
 export const GameCard: React.FC<GameCardProps> = ({
   game,
   isFavorite,
-  isVipUser = false,
-  currentUser,
   onSelectGame,
   onToggleFavorite,
-  onVipLockClick,
 }) => {
-  const activeSession = currentUser || getCurrentSessionUser();
   const requiredTier = game.vipLevel || 'Gold';
-  const isLocked = game.isVipExclusive && (activeSession ? !hasVipAccess(activeSession, requiredTier) : !isVipUser);
 
   const handleClick = () => {
-    if (isLocked && onVipLockClick) {
-      onVipLockClick(game);
-    } else {
-      onSelectGame(game);
-    }
+    onSelectGame(game);
   };
 
   return (
@@ -40,9 +31,7 @@ export const GameCard: React.FC<GameCardProps> = ({
       onClick={handleClick}
       className={`group relative rounded-2xl border overflow-hidden transition-all cursor-pointer flex flex-col justify-between ${
         game.isVipExclusive
-          ? isLocked
-            ? 'bg-slate-900/90 border-amber-500/40 hover:border-amber-400 hover:shadow-xl hover:shadow-amber-500/20'
-            : 'bg-slate-900/90 border-amber-500/60 hover:border-amber-300 hover:shadow-xl hover:shadow-amber-500/30'
+          ? 'bg-slate-900/90 border-amber-500/60 hover:border-amber-300 hover:shadow-xl hover:shadow-amber-500/30'
           : 'bg-slate-900/80 border-slate-800/80 hover:border-cyan-500/50 hover:shadow-xl hover:shadow-cyan-950/30'
       }`}
       id={`game-card-${game.slug}`}
@@ -52,9 +41,7 @@ export const GameCard: React.FC<GameCardProps> = ({
         <img
           src={game.thumbnailUrl}
           alt={game.title}
-          className={`w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300 ${
-            isLocked ? 'opacity-70 group-hover:opacity-80 grayscale-30' : 'opacity-90 group-hover:opacity-100'
-          }`}
+          className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300 opacity-90 group-hover:opacity-100"
           loading="lazy"
         />
 
@@ -68,26 +55,15 @@ export const GameCard: React.FC<GameCardProps> = ({
               {game.category}
             </span>
 
-            {/* VIP Exclusive Badges */}
+            {/* Featured Crown Badge */}
             {game.isVipExclusive && (
-              isLocked ? (
-                <span
-                  className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 flex items-center gap-1 shadow-md shadow-amber-500/30 animate-pulse"
-                  title={`Requires VIP ${requiredTier} - Click to Unlock`}
-                >
-                  <Crown className="w-3 h-3 text-slate-950 fill-slate-950" />
-                  <Lock className="w-2.5 h-2.5 text-slate-950" />
-                  <span>VIP {requiredTier}</span>
-                </span>
-              ) : (
-                <span
-                  className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-amber-500/30 to-yellow-500/30 text-amber-300 border border-amber-500/50 backdrop-blur-md flex items-center gap-1 shadow-xs"
-                  title="VIP Access Granted"
-                >
-                  <Crown className="w-3 h-3 text-amber-400 fill-amber-400" />
-                  <span>VIP {requiredTier}</span>
-                </span>
-              )
+              <span
+                className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-amber-500/30 to-yellow-500/30 text-amber-300 border border-amber-500/50 backdrop-blur-md flex items-center gap-1 shadow-xs"
+                title={`Featured ${requiredTier} Game`}
+              >
+                <Crown className="w-3 h-3 text-amber-400 fill-amber-400" />
+                <span>{requiredTier}</span>
+              </span>
             )}
 
             {(game.isNew || game.isCustom) && !game.isVipExclusive && (
@@ -124,29 +100,16 @@ export const GameCard: React.FC<GameCardProps> = ({
           </div>
         </div>
 
-        {/* Hover Play Overlay or Lock Overlay */}
-        {isLocked ? (
-          <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-3 text-center">
-            <div className="w-12 h-12 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center shadow-lg shadow-amber-500/50 group-hover:scale-110 transition-transform mb-1.5">
-              <Lock className="w-6 h-6 text-slate-950" />
-            </div>
-            <span className="text-xs font-black text-amber-300 uppercase tracking-wider flex items-center gap-1">
-              <Crown className="w-3.5 h-3.5 text-amber-400" />
-              <span>VIP Pass Required</span>
-            </span>
-            <span className="text-[10px] text-slate-300 mt-0.5">Click for access info</span>
+        {/* Hover Play Overlay */}
+        <div className="absolute inset-0 bg-cyan-950/40 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          <div className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform ${
+            game.isVipExclusive
+              ? 'bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 shadow-amber-500/40'
+              : 'bg-cyan-500 text-slate-950 shadow-cyan-500/40'
+          }`}>
+            <Play className="w-6 h-6 fill-slate-950 ml-0.5" />
           </div>
-        ) : (
-          <div className="absolute inset-0 bg-cyan-950/40 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-            <div className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform ${
-              game.isVipExclusive
-                ? 'bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 shadow-amber-500/40'
-                : 'bg-cyan-500 text-slate-950 shadow-cyan-500/40'
-            }`}>
-              <Play className="w-6 h-6 fill-slate-950 ml-0.5" />
-            </div>
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Info Content */}

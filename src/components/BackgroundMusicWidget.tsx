@@ -12,10 +12,9 @@ import {
   Disc,
   Sparkles,
   Crown,
-  Lock,
 } from 'lucide-react';
 import { bgMusicEngine, MUSIC_TRACKS, TrackInfo } from '../utils/audioMusic';
-import { UserAccount, hasVipAccess } from '../utils/auth';
+import { UserAccount } from '../utils/auth';
 
 interface BackgroundMusicWidgetProps {
   currentUser?: UserAccount | null;
@@ -57,18 +56,6 @@ export const BackgroundMusicWidget: React.FC<BackgroundMusicWidgetProps> = ({
   };
 
   const handleSelectTrack = (track: TrackInfo) => {
-    const requiredTier = track.vipLevel || 'Gold';
-    const canAccess = hasVipAccess(currentUser, requiredTier);
-
-    if (track.isVip && !canAccess) {
-      setVipNotice(`👑 "${track.title}" requires VIP ${requiredTier} access!`);
-      setTimeout(() => setVipNotice(''), 4000);
-      if (onOpenVipModal) {
-        onOpenVipModal(track.title, requiredTier);
-      }
-      return;
-    }
-
     bgMusicEngine.setTrack(track.id);
     if (!isPlaying) {
       bgMusicEngine.play();
@@ -301,8 +288,6 @@ export const BackgroundMusicWidget: React.FC<BackgroundMusicWidgetProps> = ({
             <div className="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto custom-scrollbar pr-0.5">
               {MUSIC_TRACKS.map((t) => {
                 const isSelected = t.id === currentTrack.id;
-                const requiredTier = t.vipLevel || 'Gold';
-                const isLocked = t.isVip && !hasVipAccess(currentUser, requiredTier);
 
                 return (
                   <button
@@ -338,11 +323,6 @@ export const BackgroundMusicWidget: React.FC<BackgroundMusicWidgetProps> = ({
                       <p className="text-[9px] text-slate-400 font-medium truncate">{t.genre}</p>
                     </div>
 
-                    {isLocked && (
-                      <div className="p-1 rounded-md bg-slate-900/90 border border-slate-700 text-slate-400 shrink-0">
-                        <Lock className="w-3 h-3 text-amber-400" />
-                      </div>
-                    )}
                   </button>
                 );
               })}

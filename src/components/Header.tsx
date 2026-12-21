@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Search, PanelLeftClose, PanelLeftOpen, ShieldCheck, Mail, LogOut, Snowflake, Settings, Crown, Flame, ShoppingBag, Megaphone } from 'lucide-react';
+import { Search, PanelLeftClose, PanelLeftOpen, ShieldCheck, Mail, Snowflake, ShoppingBag, Megaphone } from 'lucide-react';
 import { FilterState } from '../types';
-import { UserAccount, getUserPoints } from '../utils/auth';
+import { getUserPoints } from '../utils/auth';
 import { PenguinMascot } from './PenguinMascot';
-import { getAvatarById } from '../utils/penguinAvatars';
 import { getGlobalAdminSettings, GlobalAdminSettings } from '../utils/adminVipPerks';
 
 interface HeaderProps {
@@ -19,37 +18,24 @@ interface HeaderProps {
   onOpenPrivacy?: () => void;
   onOpenTerms?: () => void;
   onOpenContact?: () => void;
-  onOpenAdmin?: () => void;
   onOpenPanicKey?: () => void;
-  onOpenProfile?: () => void;
   onOpenStore?: () => void;
-  onOpenVipLounge?: () => void;
-  currentUser?: UserAccount | null;
-  onSignOut?: () => void;
+  pointsVersion?: number;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   filterState,
   onFilterChange,
-  onRandomGame,
-  favoritesCount,
   totalGamesCount,
   isSidebarOpen,
   onToggleSidebar,
-  onOpenSuggestForm,
-  onOpenGameStatus,
   onOpenPrivacy,
   onOpenTerms,
   onOpenContact,
-  onOpenAdmin,
-  onOpenPanicKey,
-  onOpenProfile,
   onOpenStore,
-  onOpenVipLounge,
-  currentUser,
-  onSignOut,
+  pointsVersion,
 }) => {
-  const userPoints = getUserPoints(currentUser);
+  const userPoints = getUserPoints(null);
   const [adminSettings, setAdminSettings] = useState<GlobalAdminSettings>(getGlobalAdminSettings());
 
   useEffect(() => {
@@ -60,7 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
     return () => {
       window.removeEventListener('gameland_admin_settings_updated', handleAdminUpdate);
     };
-  }, [currentUser]);
+  }, [pointsVersion]);
 
   return (
     <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-6 py-3.5 transition-all">
@@ -190,27 +176,11 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* VIP Lounge Button */}
-          {onOpenVipLounge && (
-            <button
-              onClick={onOpenVipLounge}
-              title="Open VIP Elite Lounge & Customizer"
-              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 via-amber-400/30 to-yellow-500/20 hover:from-amber-500/30 hover:to-yellow-500/30 border-2 border-amber-400/80 text-amber-200 text-xs font-black flex items-center gap-1.5 transition-all shadow-lg shadow-amber-500/20 active:scale-95 group cursor-pointer"
-              id="header-vip-lounge-btn"
-            >
-              <Crown className="w-4 h-4 text-amber-400 fill-amber-400 group-hover:scale-110 transition-transform" />
-              <span className="tracking-tight uppercase">VIP Lounge</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 font-black">
-                👑
-              </span>
-            </button>
-          )}
-
           {/* Gameland Point Shop Button */}
           {onOpenStore && (
             <button
               onClick={onOpenStore}
-              title="Open Gameland Point Shop & VIP Store"
+              title="Open Gameland Point Shop"
               className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-yellow-500/20 hover:from-amber-500/30 hover:to-yellow-500/30 border border-amber-500/50 text-amber-300 text-xs font-black flex items-center gap-1.5 transition-all shadow-md active:scale-95 group"
               id="header-store-btn"
             >
@@ -221,95 +191,6 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             </button>
           )}
-
-          {/* User Account & Sign Out */}
-          {currentUser && (() => {
-            const userAvatarObj = getAvatarById(currentUser.avatar);
-            const isAdmin = currentUser.isAdmin || currentUser.username.toLowerCase() === 'pebblesthepenguinishaany83';
-
-            return (
-              <div className="flex items-center gap-2 pl-1 border-l border-slate-800">
-                {isAdmin && onOpenAdmin && (
-                  <button
-                    onClick={onOpenAdmin}
-                    title="Open Pebbles Master Admin Control Panel"
-                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 via-cyan-500/20 to-indigo-500/20 hover:from-amber-500/30 hover:to-indigo-500/30 border border-amber-500/50 text-amber-300 text-xs font-black flex items-center gap-1.5 transition-all shadow-md animate-pulse hover:animate-none"
-                    id="header-admin-panel-btn"
-                  >
-                    <ShieldCheck className="w-4 h-4 text-amber-400" />
-                    <span>Admin Panel</span>
-                  </button>
-                )}
-
-                {/* Interactive Profile & Penguin Avatar Button */}
-                <button
-                  onClick={onOpenProfile}
-                  title="Click to view profile & change penguin avatar icon"
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950 border text-xs font-bold shadow-sm transition-all hover:border-cyan-400 hover:scale-[1.02] active:scale-95 group ${
-                    isAdmin ? 'border-amber-500/50 text-amber-300' : 'border-cyan-500/30 text-cyan-300'
-                  }`}
-                  id="header-user-profile-btn"
-                >
-                  <div className={`w-6 h-6 rounded-lg ${userAvatarObj.bgColor} border ${userAvatarObj.borderColor} flex items-center justify-center text-sm shrink-0 overflow-hidden shadow-xs group-hover:scale-110 transition-transform ${currentUser.activeProfileFrame || ''}`}>
-                    {userAvatarObj.imageUrl ? (
-                      <img src={userAvatarObj.imageUrl} alt={currentUser.username} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                    ) : (
-                      <span>{userAvatarObj.emoji}</span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <span className="max-w-[100px] truncate text-slate-100 group-hover:text-cyan-300 transition-colors">
-                      {currentUser.username}
-                    </span>
-                    {(currentUser.hasPenguinBadge || (currentUser.loginStreak || 0) >= 2) && (
-                      <span className="text-[10px] px-1.5 py-0.2 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 rounded font-black flex items-center gap-0.5" title="Penguin Badge Earned!">
-                        <span>🐧</span>
-                      </span>
-                    )}
-                    <span className="text-[9px] px-1.5 py-0.2 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded font-black flex items-center gap-0.5" title={`Daily Streak: ${currentUser.loginStreak || 1} Days`}>
-                      <Flame className="w-2.5 h-2.5 text-amber-400 fill-amber-400" />
-                      <span>{currentUser.loginStreak || 1}d</span>
-                    </span>
-                    {isAdmin ? (
-                      <span className="text-[9px] px-1.5 py-0.2 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded font-black tracking-wider uppercase">
-                        ADMIN
-                      </span>
-                    ) : currentUser.isVip ? (
-                      <span className={`text-[9px] px-1.5 py-0.2 rounded font-black tracking-wider uppercase flex items-center gap-0.5 border ${
-                        currentUser.vipLevel === 'Diamond'
-                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
-                          : currentUser.vipLevel === 'Platinum'
-                          ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
-                          : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                      }`}>
-                        <Crown className="w-2.5 h-2.5 text-amber-400" />
-                        <span>VIP</span>
-                      </span>
-                    ) : currentUser.isTestAccount ? (
-                      <span className="text-[9px] px-1.5 py-0.2 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 rounded font-black tracking-wider uppercase flex items-center gap-0.5">
-                        🧪 TEST PASS
-                      </span>
-                    ) : (
-                      <Settings className="w-3 h-3 text-slate-400 group-hover:text-cyan-400 transition-colors" />
-                    )}
-                  </div>
-                </button>
-
-                {onSignOut && (
-                  <button
-                    onClick={onSignOut}
-                    title="Sign out of GameLand"
-                    className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 hover:text-rose-200 text-xs font-bold flex items-center gap-1 transition-all"
-                    id="header-signout-btn"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span className="hidden lg:inline">Sign Out</span>
-                  </button>
-                )}
-              </div>
-            );
-          })()}
         </div>
 
       </div>

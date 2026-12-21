@@ -19,9 +19,6 @@ import {
   resolveVipOrderOnServer,
   cancelVipOrderOnServer,
   recoverLocalAccountsToServer,
-  isBackendAvailable,
-  markBackendReachable,
-  fetchWithTimeout,
 } from './socketClient';
 import {
   encryptPassword,
@@ -360,47 +357,14 @@ export async function syncUsersWithServer(): Promise<Record<string, StoredUserRe
 }
 
 export function hasVipAccess(
-  user: UserAccount | null | undefined,
-  requiredTier: 'Gold' | 'Platinum' | 'Diamond' = 'Gold'
+  _user?: UserAccount | null,
+  _requiredTier: 'Gold' | 'Platinum' | 'Diamond' = 'Gold'
 ): boolean {
-  if (!user) return false;
-  if (user.isAdmin || user.username.toLowerCase() === 'pebblesthepenguinishaany83') return true;
-  if (!user.isVip) return false;
-
-  const currentLevel = user.vipLevel || 'Gold';
-  if (requiredTier === 'Gold') return true;
-  if (requiredTier === 'Platinum') return currentLevel === 'Platinum' || currentLevel === 'Diamond';
-  if (requiredTier === 'Diamond') return currentLevel === 'Diamond';
   return true;
 }
 
 export function getCurrentSessionUser(): UserAccount | null {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const session: UserAccount = JSON.parse(raw);
-    if (!session || !session.username) return null;
-
-    // Cross-check against the authoritative stored users database
-    const users = getStoredUsers();
-    const lowerKey = session.username.toLowerCase();
-    const record = users[lowerKey];
-    if (record) {
-      if (lowerKey !== ADMIN_USERNAME.toLowerCase() && isUserBanActive(record)) {
-        localStorage.removeItem(SESSION_KEY);
-        return null;
-      }
-      if (record.points !== undefined) session.points = record.points;
-      if (record.isVip !== undefined) session.isVip = record.isVip;
-      if (record.vipLevel !== undefined) session.vipLevel = record.vipLevel;
-      if (record.isAdmin !== undefined) session.isAdmin = record.isAdmin || lowerKey === ADMIN_USERNAME.toLowerCase();
-      // Keep session updated in localStorage
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    }
-    return session;
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 export function setCurrentSessionUser(user: UserAccount | null) {
@@ -440,10 +404,6 @@ export async function registerAccountAsync(
     return { success: false, error: 'Password must be at least 4 characters long.' };
   }
 
-  if (isBackendAvailable() === false) {
-    return registerAccount(username, password, name, email, adoptSession);
-  }
-
   const serverRes = await registerUserOnServer({ username, password, name, email });
   if (serverRes.success && serverRes.user) {
     if (adoptSession && serverRes.token) {
@@ -453,7 +413,7 @@ export async function registerAccountAsync(
     const lowerKey = username.toLowerCase();
     users[lowerKey] = {
       ...serverRes.user,
-      passwordHash: encryptPassword(password),
+      passwordHash: '',
     };
     localStorage.setItem(USERS_KEY, JSON.stringify(users));
     window.dispatchEvent(new CustomEvent('gameland_users_updated', { detail: users }));
@@ -466,14 +426,11 @@ export async function registerAccountAsync(
     return { success: true, user: newUser };
   }
 
-  if (serverRes.unreachable) {
-    markBackendReachable(false);
-    return registerAccount(username, password, name, email, adoptSession);
-  }
-
   return {
     success: false,
-    error: serverRes.error || 'Registration failed. Please check your details and try again.',
+    error:
+      serverRes.error ||
+      'Unable to reach the GameLand server to create your account. Please check your connection and try again.',
   };
 }
 
@@ -550,7 +507,7 @@ export function loginAccount(usernameInput: string, passwordInput: string): { su
   const record = users[lowerKey];
 
   if (!record || !record.passwordHash) {
-    return { success: false, error: 'Account not found on this browser. Double-check your username or create a new account.' };
+    return { success: false, error: 'Account not found or requires online server verification.' };
   }
 
   if (!verifyPassword(password, record.passwordHash)) {
@@ -598,18 +555,18 @@ export function loginAccount(usernameInput: string, passwordInput: string): { su
   saveUsers(users);
 
   const user: UserAccount = {
-    username: record.username || username,
+    username,
     name: record.name,
     email: record.email,
     createdAt: record.createdAt,
     lastLogin: now,
-    isAdmin: !!(record.isAdmin || lowerKey === ADMIN_USERNAME.toLowerCase()),
+    isAdmin: !!record.isAdmin,
     avatar: record.avatar,
     isTestAccount: record.isTestAccount,
     testAccountUsed: record.testAccountUsed,
     testAccountUsedAt: record.testAccountUsedAt,
-    isVip: !!(record.isVip || lowerKey === ADMIN_USERNAME.toLowerCase()),
-    vipLevel: record.vipLevel || (lowerKey === ADMIN_USERNAME.toLowerCase() ? 'Diamond' : undefined),
+    isVip: !!record.isVip,
+    vipLevel: record.vipLevel,
     vipGrantedAt: record.vipGrantedAt,
     loginStreak: record.loginStreak || 1,
     lastStreakDate: record.lastStreakDate,
@@ -639,30 +596,27 @@ export async function loginAccountAsync(
   }
 
   const backend = getEffectiveBackendUrl();
-  if (!backend || isBackendAvailable() === false) {
-    return loginAccount(username, password);
+  if (!backend) {
+    return { success: false, error: 'GameLand server URL is not configured.' };
   }
 
   try {
-    const res = await fetchWithTimeout(`${backend}/api/users/login`, {
+    const res = await fetch(`${backend}/api/users/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
-    }, 3000);
-    const contentType = res.headers.get('content-type') || '';
+    });
     const text = await res.text();
     let data: any = null;
-    if (text && contentType.includes('application/json')) {
+    if (text) {
       try {
         data = JSON.parse(text);
       } catch {
-        data = null;
+        data = {
+          success: false,
+          error: `Server returned an unexpected response (HTTP ${res.status}).`,
+        };
       }
-    }
-
-    if (!data || (!res.ok && (res.status >= 500 || res.status === 404))) {
-      markBackendReachable(false);
-      return loginAccount(username, password);
     }
 
     if (res.ok && data?.success && data?.user && data?.token) {
@@ -672,7 +626,7 @@ export async function loginAccountAsync(
       users[key] = {
         ...(users[key] || {}),
         ...data.user,
-        passwordHash: encryptPassword(password),
+        passwordHash: '',
       };
       localStorage.setItem(USERS_KEY, JSON.stringify(users));
       window.dispatchEvent(new CustomEvent('gameland_users_updated', { detail: users }));
@@ -692,18 +646,18 @@ export async function loginAccountAsync(
       return { success: true, user: signedInUser };
     }
 
-    // Seamless fallback for locally registered accounts
+    // Seamless fallback recovery for locally registered accounts not yet uploaded to server
     if (res.status === 401) {
       const key = username.toLowerCase();
       const localRec = getStoredUsers()[key];
       if (localRec && localRec.passwordHash && verifyPassword(password, localRec.passwordHash)) {
         const recResult = await recoverLocalAccountsToServer();
         if (recResult.recoveredAccounts > 0) {
-          const retryRes = await fetchWithTimeout(`${backend}/api/users/login`, {
+          const retryRes = await fetch(`${backend}/api/users/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username, password }),
-          }, 3000);
+          });
           const retryText = await retryRes.text();
           let retryData: any = null;
           try {
@@ -717,7 +671,7 @@ export async function loginAccountAsync(
             users[key] = {
               ...(users[key] || {}),
               ...retryData.user,
-              passwordHash: encryptPassword(password),
+              passwordHash: '',
             };
             localStorage.setItem(USERS_KEY, JSON.stringify(users));
             window.dispatchEvent(new CustomEvent('gameland_users_updated', { detail: users }));
@@ -736,7 +690,6 @@ export async function loginAccountAsync(
             return { success: true, user: signedInUser };
           }
         }
-        return loginAccount(username, password);
       }
     }
 
@@ -745,8 +698,10 @@ export async function loginAccountAsync(
       error: data?.error || `Sign-in failed (HTTP ${res.status}).`,
     };
   } catch {
-    markBackendReachable(false);
-    return loginAccount(username, password);
+    return {
+      success: false,
+      error: 'Unable to reach the GameLand server. Please check your connection and try again.',
+    };
   }
 }
 
@@ -926,39 +881,20 @@ export async function banUserAccount(
     return { success: false, error: 'Primary owner admin account cannot be banned.' };
   }
 
+  const serverRes = await banUserOnServer(key, options);
+  if (!serverRes.success) {
+    return { success: false, error: serverRes.error || 'Failed to ban user account.' };
+  }
+
   const users = getStoredUsers();
-  if (!users[key]) {
-    return { success: false, error: 'User account not found.' };
+  if (users[key] && serverRes.user) {
+    users[key] = {
+      ...users[key],
+      ...serverRes.user,
+    };
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    window.dispatchEvent(new CustomEvent('gameland_users_updated', { detail: users }));
   }
-
-  const now = new Date().toISOString();
-  const bannedUntil =
-    !options.permanent && options.durationHours && options.durationHours > 0
-      ? new Date(Date.now() + options.durationHours * 3600 * 1000).toISOString()
-      : null;
-  const session = getCurrentSessionUser();
-
-  users[key].isBanned = true;
-  users[key].banReason = options.reason?.trim() || 'Violation of GameLand community rules.';
-  users[key].bannedAt = now;
-  users[key].bannedUntil = bannedUntil;
-  users[key].bannedBy = session?.username || ADMIN_USERNAME;
-  saveUsers(users);
-
-  if (getAuthToken() && isBackendAvailable() !== false) {
-    const serverRes = await banUserOnServer(key, options);
-    if (serverRes.success && serverRes.user) {
-      const latestUsers = getStoredUsers();
-      if (latestUsers[key]) {
-        latestUsers[key] = { ...latestUsers[key], ...serverRes.user };
-        localStorage.setItem(USERS_KEY, JSON.stringify(latestUsers));
-        window.dispatchEvent(new CustomEvent('gameland_users_updated', { detail: latestUsers }));
-      }
-    } else if (!serverRes.unreachable && serverRes.error) {
-      return { success: false, error: serverRes.error };
-    }
-  }
-
   return { success: true };
 }
 
@@ -966,25 +902,21 @@ export async function unbanUserAccount(
   username: string
 ): Promise<{ success: boolean; error?: string }> {
   const key = username.toLowerCase();
+  const serverRes = await unbanUserOnServer(key);
+  if (!serverRes.success) {
+    return { success: false, error: serverRes.error || 'Failed to unban user account.' };
+  }
+
   const users = getStoredUsers();
-  if (!users[key]) {
-    return { success: false, error: 'User account not found.' };
+  if (users[key]) {
+    users[key].isBanned = false;
+    delete users[key].banReason;
+    delete users[key].bannedAt;
+    delete users[key].bannedUntil;
+    delete users[key].bannedBy;
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    window.dispatchEvent(new CustomEvent('gameland_users_updated', { detail: users }));
   }
-
-  users[key].isBanned = false;
-  delete users[key].banReason;
-  delete users[key].bannedAt;
-  delete users[key].bannedUntil;
-  delete users[key].bannedBy;
-  saveUsers(users);
-
-  if (getAuthToken() && isBackendAvailable() !== false) {
-    const serverRes = await unbanUserOnServer(key);
-    if (!serverRes.success && !serverRes.unreachable && serverRes.error) {
-      return { success: false, error: serverRes.error };
-    }
-  }
-
   return { success: true };
 }
 
@@ -1111,10 +1043,6 @@ export async function claimOneTimeTestAccountAsync(): Promise<{ success: boolean
     };
   }
 
-  if (isBackendAvailable() === false) {
-    return claimOneTimeTestAccount();
-  }
-
   const serverRes = await claimTestPassOnServer();
   if (serverRes.success && serverRes.user && serverRes.token) {
     setAuthToken(serverRes.token);
@@ -1134,14 +1062,9 @@ export async function claimOneTimeTestAccountAsync(): Promise<{ success: boolean
     return { success: true, user: serverRes.user };
   }
 
-  if (serverRes.unreachable) {
-    markBackendReachable(false);
-    return claimOneTimeTestAccount();
-  }
-
   return {
     success: false,
-    error: serverRes.error || 'Unable to claim a test pass.',
+    error: serverRes.error || 'Unable to reach the GameLand server to claim a test pass.',
   };
 }
 
@@ -1646,6 +1569,7 @@ export function awardGamePoints(
   try {
     localStorage.setItem(GUEST_POINTS_KEY, totalPoints.toString());
     localStorage.setItem(storageKey, (alreadyEarnedToday + earned).toString());
+    window.dispatchEvent(new Event('gameland_guest_points_updated'));
   } catch (e) {
     console.error('Failed to update guest points', e);
   }
@@ -1966,6 +1890,7 @@ export function purchaseStoreItem(
   // Guest Purchase Handling
   try {
     localStorage.setItem(GUEST_POINTS_KEY, newPoints.toString());
+    window.dispatchEvent(new Event('gameland_guest_points_updated'));
   } catch (e) {
     console.error('Failed to update guest points', e);
   }

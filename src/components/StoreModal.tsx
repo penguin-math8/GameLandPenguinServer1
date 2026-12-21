@@ -344,8 +344,8 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   const userSnacks = getUserSnacksInventory(currentUser);
 
   const filteredItems = STORE_ITEMS.filter((item) => {
+    if (item.category === 'vip') return false;
     if (selectedCategory === 'all') return true;
-    if (selectedCategory === 'vip') return item.category === 'vip';
     if (selectedCategory === 'snack') return item.category === 'snack';
     if (selectedCategory === 'frame') return item.category === 'frame';
     if (selectedCategory === 'title') return item.category === 'title';
@@ -494,26 +494,19 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                {currentUser?.isAdmin || currentUser?.username?.toLowerCase() === 'pebblesthepenguinishaany83' ? (
-                  <button
-                    type="button"
-                    onClick={handleApproveVip}
-                    disabled={isProcessingAction}
-                    className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 text-xs font-black flex items-center gap-1.5 transition-all shadow-md shadow-amber-500/20 disabled:opacity-50 cursor-pointer"
-                  >
-                    {isProcessingAction ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                    )}
-                    <span>Admin Approve ⚡</span>
-                  </button>
-                ) : (
-                  <div className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-amber-400" />
-                    <span>Awaiting Admin Review</span>
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={handleApproveVip}
+                  disabled={isProcessingAction}
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 text-xs font-black flex items-center gap-1.5 transition-all shadow-md shadow-amber-500/20 disabled:opacity-50 cursor-pointer"
+                >
+                  {isProcessingAction ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>Claim Now</span>
+                </button>
 
                 <button
                   type="button"
@@ -525,22 +518,6 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                 </button>
               </div>
             </div>
-
-            {/* Processing Steps Indicator */}
-            <div className="mt-3 pt-2.5 border-t border-amber-500/20 grid grid-cols-3 gap-2 text-[10px] text-slate-300">
-              <div className="flex items-center gap-1.5 text-amber-300 font-extrabold">
-                <span className="w-4 h-4 rounded-full bg-amber-500/20 border border-amber-500/50 flex items-center justify-center text-[9px]">1</span>
-                <span>Points Reserved ✓</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-amber-400 font-extrabold animate-pulse">
-                <span className="w-4 h-4 rounded-full bg-amber-500/40 border border-amber-400 flex items-center justify-center text-[9px]">2</span>
-                <span>Processing Verification... ⏳</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-slate-400 font-semibold">
-                <span className="w-4 h-4 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[9px]">3</span>
-                <span>VIP Access Grant</span>
-              </div>
-            </div>
           </div>
         )}
 
@@ -549,7 +526,6 @@ export const StoreModal: React.FC<StoreModalProps> = ({
           {[
             { id: 'all', label: 'All Items', icon: <Coins className="w-3.5 h-3.5" /> },
             { id: 'snack', label: 'Penguin Snacks 🐟', icon: <Fish className="w-3.5 h-3.5 text-cyan-400" /> },
-            { id: 'vip', label: 'VIP Passes', icon: <Crown className="w-3.5 h-3.5 text-amber-400" /> },
             { id: 'frame', label: 'Profile Frames', icon: <Sparkles className="w-3.5 h-3.5 text-cyan-400" /> },
             { id: 'title', label: 'User Titles', icon: <Award className="w-3.5 h-3.5 text-purple-400" /> },
             { id: 'mystery', label: 'Mystery Boxes', icon: <Gift className="w-3.5 h-3.5 text-rose-400" /> },
@@ -706,20 +682,8 @@ export const StoreModal: React.FC<StoreModalProps> = ({
         <div className="mt-3 pt-3 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400 shrink-0">
           <div className="flex items-center gap-1.5 text-slate-300">
             <Flame className="w-4 h-4 text-amber-400" />
-            <span>Earn <strong className="text-amber-300">+1 PTS</strong> every time you play any game! VIP users earn up to 2.0x points!</span>
+            <span>Earn <strong className="text-amber-300">+1 PTS</strong> every time you play any game! Saved locally in your browser.</span>
           </div>
-
-          {!currentUser && onOpenAuthModal && (
-            <button
-              onClick={() => {
-                onClose();
-                onOpenAuthModal();
-              }}
-              className="text-cyan-400 hover:underline font-bold text-xs"
-            >
-              Sign in to save points permanently ➔
-            </button>
-          )}
         </div>
       </div>
     </div>

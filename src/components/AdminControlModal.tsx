@@ -131,7 +131,6 @@ import {
   fetchServerBackupSnapshots,
   triggerServerDiskSnapshot,
   downloadServerDiskSnapshot,
-  retryBackendProbe,
 } from '../utils/socketClient';
 import { copyTextSafely } from '../utils/clipboard';
 
@@ -913,7 +912,6 @@ export const AdminControlModal: React.FC<AdminControlModalProps> = ({
   const handleManualSyncNow = async () => {
     if (isSyncingNow) return;
     setIsSyncingNow(true);
-    await retryBackendProbe();
     await syncUsersWithServer();
     const online = await fetchOnlineUsersFromServer();
     if (online) setOnlineUsersList(online);
@@ -1404,25 +1402,22 @@ export const AdminControlModal: React.FC<AdminControlModalProps> = ({
 
         {/* Modal Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-950/60 space-y-6">
-          {/* Standalone / Optional Live Sync Status Bar */}
+          {/* Live Sync & Connection Diagnostics Bar */}
           <div
             className={`p-3.5 rounded-2xl border space-y-3 ${
-              realtimeStatus.backendAvailable && realtimeStatus.hasToken && (realtimeStatus.lastSyncError || realtimeStatus.socketError)
+              !realtimeStatus.hasToken
+                ? 'bg-amber-500/10 border-amber-500/40'
+                : realtimeStatus.lastSyncError || realtimeStatus.socketError
                 ? 'bg-red-500/10 border-red-500/40'
                 : 'bg-slate-900/90 border-slate-800'
             }`}
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                {!realtimeStatus.backendAvailable ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-extrabold">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Standalone Local Mode</span>
-                  </span>
-                ) : !realtimeStatus.hasToken ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-extrabold">
+                {!realtimeStatus.hasToken ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 font-black">
                     <KeyRound className="w-3.5 h-3.5" />
-                    <span>Optional Live Sync Ready</span>
+                    <span>Reconnect Required</span>
                   </span>
                 ) : realtimeStatus.socketConnected ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-extrabold">
@@ -1430,17 +1425,14 @@ export const AdminControlModal: React.FC<AdminControlModalProps> = ({
                     <span>Live Socket Connected</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 font-extrabold">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 font-extrabold">
                     <WifiOff className="w-3.5 h-3.5" />
-                    <span>Live Socket Idle</span>
+                    <span>Socket Reconnecting...</span>
                   </span>
                 )}
 
-                <span
-                  className="text-[11px] text-slate-400 font-mono truncate max-w-[260px]"
-                  title={realtimeStatus.backendAvailable ? realtimeStatus.backendUrl : 'Browser Local Storage'}
-                >
-                  {realtimeStatus.backendAvailable ? realtimeStatus.backendUrl || 'Same Origin' : 'Browser Local Storage'}
+                <span className="text-[11px] text-slate-400 font-mono truncate max-w-[260px]" title={realtimeStatus.backendUrl}>
+                  {realtimeStatus.backendUrl || 'Same Origin'}
                 </span>
 
                 <span className="text-[11px] text-slate-500 tabular-nums">
@@ -1450,7 +1442,7 @@ export const AdminControlModal: React.FC<AdminControlModalProps> = ({
                         minute: '2-digit',
                         second: '2-digit',
                       })}`
-                    : 'Running directly in browser (no backend needed)'}
+                    : 'Not synced yet this session'}
                 </span>
               </div>
 
@@ -1458,27 +1450,25 @@ export const AdminControlModal: React.FC<AdminControlModalProps> = ({
                 <button
                   type="button"
                   onClick={handleManualSyncNow}
-                  disabled={isSyncingNow}
+                  disabled={isSyncingNow || !realtimeStatus.hasToken}
                   className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-cyan-300 border border-cyan-500/30 text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0"
                   id="admin-live-sync-now-btn"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncingNow ? 'animate-spin' : ''}`} />
-                  <span>{isSyncingNow ? 'Refreshing...' : 'Refresh Data'}</span>
+                  <span>{isSyncingNow ? 'Syncing...' : 'Sync Now'}</span>
                 </button>
 
-                {realtimeStatus.backendAvailable && (
-                  <button
-                    type="button"
-                    onClick={handlePingAllDevices}
-                    disabled={isPingingAll || !realtimeStatus.hasToken}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-black flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 shadow-sm"
-                    id="admin-ping-sync-all-btn"
-                    title="Ping the backend and request all open player browsers to upload local accounts and pending orders"
-                  >
-                    <Radio className={`w-3.5 h-3.5 ${isPingingAll ? 'animate-spin' : ''}`} />
-                    <span>{isPingingAll ? 'Pinging Devices...' : 'Ping & Sync All'}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={handlePingAllDevices}
+                  disabled={isPingingAll || !realtimeStatus.hasToken}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-black flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 shadow-sm"
+                  id="admin-ping-sync-all-btn"
+                  title="Ping the backend and request all open player browsers to upload local accounts and pending orders"
+                >
+                  <Radio className={`w-3.5 h-3.5 ${isPingingAll ? 'animate-spin' : ''}`} />
+                  <span>{isPingingAll ? 'Pinging Devices...' : 'Ping & Sync All'}</span>
+                </button>
               </div>
             </div>
 
@@ -1509,12 +1499,12 @@ export const AdminControlModal: React.FC<AdminControlModalProps> = ({
               </div>
             )}
 
-            {realtimeStatus.backendAvailable && !realtimeStatus.hasToken && (
-              <div className="pt-2 border-t border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-                <div className="text-xs text-slate-300">
-                  <span className="font-bold text-cyan-300">Optional live server sync available.</span>{' '}
-                  <span className="text-slate-400">
-                    Enter your admin password if you want to sync live registrations across multiple connected browsers.
+            {!realtimeStatus.hasToken && (
+              <div className="pt-2 border-t border-amber-500/20 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                <div className="text-xs text-amber-200">
+                  <span className="font-bold">Live server sync paused after page refresh.</span>{' '}
+                  <span className="text-amber-100/80">
+                    Enter your admin password to restore live registrations & online users monitoring.
                   </span>
                   {adminReconnectError && (
                     <div className="mt-1 text-[11px] text-red-300 font-semibold flex items-center gap-1">
@@ -1529,21 +1519,21 @@ export const AdminControlModal: React.FC<AdminControlModalProps> = ({
                     value={adminReconnectPass}
                     onChange={(e) => setAdminReconnectPass(e.target.value)}
                     placeholder="Admin password..."
-                    className="bg-slate-950 border border-cyan-500/40 rounded-xl px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+                    className="bg-slate-950 border border-amber-500/40 rounded-xl px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
                     required
                   />
                   <button
                     type="submit"
                     disabled={adminReconnectLoading || !adminReconnectPass.trim()}
-                    className="px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-black text-xs transition-all"
+                    className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-black text-xs transition-all"
                   >
-                    {adminReconnectLoading ? 'Connecting...' : 'Connect Live Sync'}
+                    {adminReconnectLoading ? 'Connecting...' : 'Reconnect'}
                   </button>
                 </form>
               </div>
             )}
 
-            {(pingError || (realtimeStatus.backendAvailable && realtimeStatus.hasToken && (realtimeStatus.lastSyncError || realtimeStatus.socketError))) && (
+            {(realtimeStatus.lastSyncError || realtimeStatus.socketError || pingError) && (
               <div className="p-2.5 rounded-xl bg-red-950/60 border border-red-500/30 text-xs text-red-200 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
@@ -1552,12 +1542,12 @@ export const AdminControlModal: React.FC<AdminControlModalProps> = ({
                       <strong className="text-red-300">Ping Error:</strong> {pingError}
                     </div>
                   )}
-                  {realtimeStatus.backendAvailable && realtimeStatus.hasToken && realtimeStatus.lastSyncError && (
+                  {realtimeStatus.lastSyncError && (
                     <div>
                       <strong className="text-red-300">Sync Error:</strong> {realtimeStatus.lastSyncError}
                     </div>
                   )}
-                  {realtimeStatus.backendAvailable && realtimeStatus.hasToken && realtimeStatus.socketError && (
+                  {realtimeStatus.socketError && (
                     <div>
                       <strong className="text-red-300">Socket Error:</strong> {realtimeStatus.socketError}
                     </div>
@@ -3261,18 +3251,14 @@ export const AdminControlModal: React.FC<AdminControlModalProps> = ({
                     type="button"
                     onClick={() => {
                       syncUsersWithServer().then(() => refreshData());
-                      setUserMsg(
-                        realtimeStatus.backendAvailable && realtimeStatus.hasToken
-                          ? '🔄 Synced all registered accounts with server registry!'
-                          : '🔄 Refreshed registered accounts from local browser storage!'
-                      );
+                      setUserMsg('🔄 Synced all registered accounts with server registry!');
                       setTimeout(() => setUserMsg(''), 3000);
                     }}
                     className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 shadow-sm"
-                    title="Refresh user accounts list"
+                    title="Refresh user accounts database from backend server"
                   >
-                    <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    <span>{realtimeStatus.backendAvailable && realtimeStatus.hasToken ? 'Live Sync' : 'Refresh List'}</span>
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    <span>Live Sync</span>
                   </button>
                 </div>
 
@@ -3877,30 +3863,29 @@ export const AdminControlModal: React.FC<AdminControlModalProps> = ({
                   <span>Database JSON Backups</span>
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Download a complete browser snapshot right away (works offline without any backend connection), or export the optional server registry when connected.
+                  Download a sanitized browser snapshot or fetch the authoritative server{' '}
+                  <code className="text-emerald-300">users_registry_data.json</code> file containing encrypted password hashes.
                 </p>
                 <div className="flex flex-wrap gap-2.5">
                   <button
                     type="button"
+                    onClick={handleDownloadServerRegistryBackup}
+                    disabled={serverBackupDownloading || !realtimeStatus.hasToken}
+                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-black transition-colors flex items-center gap-2 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>
+                      {serverBackupDownloading ? 'Downloading...' : 'Download Server users_registry_data.json'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleExportBackup}
-                    className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black transition-colors flex items-center gap-2 cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 text-xs font-bold transition-colors flex items-center gap-2 cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
-                    <span>Download Browser Snapshot (Offline Ready)</span>
+                    <span>Download Browser Snapshot (No Passwords)</span>
                   </button>
-                  {realtimeStatus.backendAvailable && realtimeStatus.hasToken && (
-                    <button
-                      type="button"
-                      onClick={handleDownloadServerRegistryBackup}
-                      disabled={serverBackupDownloading}
-                      className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-black transition-colors flex items-center gap-2 cursor-pointer"
-                    >
-                      <ShieldCheck className="w-4 h-4" />
-                      <span>
-                        {serverBackupDownloading ? 'Downloading...' : 'Download Server users_registry_data.json'}
-                      </span>
-                    </button>
-                  )}
                 </div>
                 {serverBackupNotice && (
                   <p
@@ -4236,139 +4221,139 @@ export const AdminControlModal: React.FC<AdminControlModalProps> = ({
                 </div>
               </div>
 
-              {/* Optional Server Registry Backup & Scheduled Disk Backups (shown when backend connected) */}
-              {realtimeStatus.backendAvailable && (
-                <div className="p-5 rounded-2xl bg-slate-900 border border-emerald-500/40 space-y-4 shadow-xl">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <div className="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-                        <ShieldCheck className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="text-sm font-extrabold text-white">
-                            Optional Server Registry Backup (users_registry_data.json)
-                          </h4>
-                          <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold uppercase tracking-wider">
-                            Encrypted Hashes Included
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-300 mt-1">
-                          Exports the live server dictionary with encrypted{' '}
-                          <code className="text-emerald-300">passwordHash</code> entries intact in{' '}
-                          <code className="text-emerald-300">users_registry_data.json</code> format.
-                        </p>
-                      </div>
+              {/* Authoritative Server Registry Backup & Scheduled Disk Backups */}
+              <div className="p-5 rounded-2xl bg-slate-900 border border-emerald-500/40 space-y-4 shadow-xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+                      <ShieldCheck className="w-5 h-5" />
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={handleDownloadServerRegistryBackup}
-                      disabled={serverBackupDownloading || !realtimeStatus.hasToken}
-                      className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black text-xs transition-all shadow-md flex items-center gap-2 shrink-0 active:scale-95 cursor-pointer"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>
-                        {serverBackupDownloading ? 'Downloading...' : 'Download users_registry_data.json'}
-                      </span>
-                    </button>
-                  </div>
-
-                  {!realtimeStatus.hasToken && (
-                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 text-cyan-400 shrink-0" />
-                      <span>
-                        Connect Live Sync (Users tab) if you also want to download backups from the optional server.
-                      </span>
-                    </div>
-                  )}
-
-                  {serverBackupNotice && (
-                    <div
-                      className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
-                        serverBackupNotice.type === 'success'
-                          ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-200'
-                          : 'bg-rose-950/50 border-rose-500/40 text-rose-200'
-                      }`}
-                    >
-                      {serverBackupNotice.type === 'success' ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      ) : (
-                        <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                      )}
-                      <span>{serverBackupNotice.text}</span>
-                    </div>
-                  )}
-
-                  {/* Scheduled Disk Backups (backups/ folder) */}
-                  <div className="pt-3 border-t border-slate-800 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs text-slate-300">
-                        <Clock className="w-4 h-4 text-emerald-400" />
-                        <span className="font-bold text-white">Scheduled Disk Backups (backups/ folder)</span>
-                        <span className="text-slate-400">
-                          {serverBackupMeta
-                            ? `Every ${serverBackupMeta.intervalHours}h • Keeps newest ${serverBackupMeta.maxSnapshots} snapshots`
-                            : 'Auto-saves every 4h • Keeps newest 24 snapshots'}
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="text-sm font-extrabold text-white">
+                          Authoritative Server Registry Backup (users_registry_data.json)
+                        </h4>
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold uppercase tracking-wider">
+                          Encrypted Hashes Included
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={loadServerBackups}
-                          disabled={serverBackupsLoading || !realtimeStatus.hasToken}
-                          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <RefreshCw className={`w-3.5 h-3.5 ${serverBackupsLoading ? 'animate-spin' : ''}`} />
-                          <span>Refresh</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleCreateServerSnapshot}
-                          disabled={serverSnapshotCreating || !realtimeStatus.hasToken}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 disabled:opacity-50 text-emerald-300 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Database className="w-3.5 h-3.5" />
-                          <span>{serverSnapshotCreating ? 'Saving...' : 'Save Snapshot Now'}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {serverSnapshots.length > 0 ? (
-                      <div className="max-h-44 overflow-y-auto rounded-xl bg-slate-950 border border-slate-800 divide-y divide-slate-800/80">
-                        {serverSnapshots.map((snap) => (
-                          <div
-                            key={snap.filename}
-                            className="px-3 py-2 flex items-center justify-between gap-3 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-mono text-slate-200 truncate">{snap.filename}</div>
-                              <div className="text-[11px] text-slate-400">
-                                {new Date(snap.createdAt).toLocaleString()} • {snap.accountCount} accounts •{' '}
-                                {Math.max(1, Math.round(snap.sizeBytes / 1024))} KB
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadServerSnapshot(snap.filename)}
-                              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                              <span>Download</span>
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-500">
-                        {realtimeStatus.hasToken
-                          ? 'No disk snapshots listed yet — click Save Snapshot Now or wait for the next scheduled run.'
-                          : 'Connect Live Sync as Admin to view and download automatic server snapshots.'}
+                      <p className="text-xs text-slate-300 mt-1">
+                        Exports the live server dictionary with encrypted{' '}
+                        <code className="text-emerald-300">passwordHash</code> entries intact in exact{' '}
+                        <code className="text-emerald-300">users_registry_data.json</code> format. To update your server
+                        manually, replace <code className="text-slate-200">users_registry_data.json</code> in your
+                        server folder and restart the server.
                       </p>
-                    )}
+                    </div>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadServerRegistryBackup}
+                    disabled={serverBackupDownloading || !realtimeStatus.hasToken}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black text-xs transition-all shadow-md flex items-center gap-2 shrink-0 active:scale-95 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>
+                      {serverBackupDownloading ? 'Downloading...' : 'Download users_registry_data.json'}
+                    </span>
+                  </button>
                 </div>
-              )}
+
+                {!realtimeStatus.hasToken && (
+                  <div className="p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs text-amber-200 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span>
+                      Reconnect your Admin live server session (Users tab) before downloading encrypted server backups.
+                    </span>
+                  </div>
+                )}
+
+                {serverBackupNotice && (
+                  <div
+                    className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                      serverBackupNotice.type === 'success'
+                        ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-200'
+                        : 'bg-rose-950/50 border-rose-500/40 text-rose-200'
+                    }`}
+                  >
+                    {serverBackupNotice.type === 'success' ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                    )}
+                    <span>{serverBackupNotice.text}</span>
+                  </div>
+                )}
+
+                {/* Scheduled Disk Backups (backups/ folder) */}
+                <div className="pt-3 border-t border-slate-800 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs text-slate-300">
+                      <Clock className="w-4 h-4 text-emerald-400" />
+                      <span className="font-bold text-white">Scheduled Disk Backups (backups/ folder)</span>
+                      <span className="text-slate-400">
+                        {serverBackupMeta
+                          ? `Every ${serverBackupMeta.intervalHours}h • Keeps newest ${serverBackupMeta.maxSnapshots} snapshots`
+                          : 'Auto-saves every 4h • Keeps newest 24 snapshots'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={loadServerBackups}
+                        disabled={serverBackupsLoading || !realtimeStatus.hasToken}
+                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${serverBackupsLoading ? 'animate-spin' : ''}`} />
+                        <span>Refresh</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCreateServerSnapshot}
+                        disabled={serverSnapshotCreating || !realtimeStatus.hasToken}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 disabled:opacity-50 text-emerald-300 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Database className="w-3.5 h-3.5" />
+                        <span>{serverSnapshotCreating ? 'Saving...' : 'Save Snapshot Now'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {serverSnapshots.length > 0 ? (
+                    <div className="max-h-44 overflow-y-auto rounded-xl bg-slate-950 border border-slate-800 divide-y divide-slate-800/80">
+                      {serverSnapshots.map((snap) => (
+                        <div
+                          key={snap.filename}
+                          className="px-3 py-2 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-mono text-slate-200 truncate">{snap.filename}</div>
+                            <div className="text-[11px] text-slate-400">
+                              {new Date(snap.createdAt).toLocaleString()} • {snap.accountCount} accounts •{' '}
+                              {Math.max(1, Math.round(snap.sizeBytes / 1024))} KB
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadServerSnapshot(snap.filename)}
+                            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Download</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500">
+                      {realtimeStatus.hasToken
+                        ? 'No disk snapshots listed yet — click Save Snapshot Now or wait for the next scheduled run.'
+                        : 'Connect to the backend server as Admin to view and download automatic backups/ snapshots.'}
+                    </p>
+                  )}
+                </div>
+              </div>
 
               {/* JSON Full Backup Download Card */}
               <div className="p-5 rounded-2xl bg-slate-900 border border-cyan-500/30 space-y-3 shadow-xl">

@@ -17,7 +17,6 @@ import {
   SkipBack,
   Disc,
   Crown,
-  Lock,
   Lightbulb,
   ShoppingBag,
   ShieldAlert,
@@ -31,7 +30,6 @@ import { copyTextSafely } from '../utils/clipboard';
 import {
   UserAccount,
   awardGamePoints,
-  hasVipAccess,
   PENGUIN_SNACKS,
   PenguinSnackItem,
   getUserSnacksInventory,
@@ -512,18 +510,6 @@ export const PebblesCornerHub: React.FC<PebblesCornerHubProps> = ({
   };
 
   const handleSelectTrack = (track: TrackInfo) => {
-    const requiredTier = track.vipLevel || 'Gold';
-    const canAccess = hasVipAccess(currentUser, requiredTier);
-
-    if (track.isVip && !canAccess) {
-      setVipNotice(`👑 "${track.title}" requires VIP ${requiredTier} access!`);
-      setTimeout(() => setVipNotice(''), 4000);
-      if (onOpenVipModal) {
-        onOpenVipModal(track.title, requiredTier);
-      }
-      return;
-    }
-
     bgMusicEngine.setTrack(track.id);
     if (!isPlaying) {
       bgMusicEngine.play();
@@ -1315,8 +1301,6 @@ export const PebblesCornerHub: React.FC<PebblesCornerHubProps> = ({
                 <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto custom-scrollbar pr-0.5">
                   {MUSIC_TRACKS.map((t) => {
                     const isSelected = t.id === currentTrack.id;
-                    const requiredTier = t.vipLevel || 'Gold';
-                    const isLocked = t.isVip && !hasVipAccess(currentUser, requiredTier);
 
                     return (
                       <button
@@ -1346,11 +1330,6 @@ export const PebblesCornerHub: React.FC<PebblesCornerHubProps> = ({
                           <p className="text-[9px] text-slate-400 font-medium truncate">{t.genre}</p>
                         </div>
 
-                        {isLocked && (
-                          <div className="p-1 rounded-md bg-slate-900/90 border border-slate-700 text-slate-400 shrink-0">
-                            <Lock className="w-3 h-3 text-amber-400" />
-                          </div>
-                        )}
                       </button>
                     );
                   })}

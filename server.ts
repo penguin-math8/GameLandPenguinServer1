@@ -27,6 +27,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://penguin-tech2.github.io',
   'https://penguin-tech5.github.io',
   'https://mathhelpercoder.github.io',
+  'https://penguin-math8.github.io',
   'https://ais-dev-3rkm6fobgoyytw6ll5xdqk-409276822889.us-east5.run.app',
   'https://ais-pre-3rkm6fobgoyytw6ll5xdqk-409276822889.us-east5.run.app',
 ];

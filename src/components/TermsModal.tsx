@@ -460,20 +460,20 @@ export const TermsModal: React.FC<TermsModalProps> = ({
                 <div>
                   <h4 className="font-bold text-emerald-300 flex items-center gap-1.5 mb-1">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span>1. Minimalist Data Collection Principle</span>
+                    <span>1. No Accounts or Personal Login Required</span>
                   </h4>
                   <p className="text-slate-300 pl-5 leading-relaxed">
-                    GameLand collects only the minimum information required to run your profile: your chosen alphanumeric username, optional display name or email address (if voluntarily provided), a salted/encrypted password hash, Fish Coins balance, avatar cosmetics, VIP tier/order status, and moderation records. We do not require, request, or store telephone numbers, physical addresses, payment credentials, biometric data, or precise location data.
+                    GameLand opens directly into all games without requiring accounts, usernames, passwords, email addresses, or sign-in. We do not collect, store, or process telephone numbers, physical addresses, payment credentials, biometric data, or precise location data.
                   </p>
                 </div>
 
                 <div>
                   <h4 className="font-bold text-emerald-300 flex items-center gap-1.5 mb-1">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span>2. In-Memory Session Security &amp; Local Browser Storage</span>
+                    <span>2. Local Browser Storage Only</span>
                   </h4>
                   <p className="text-slate-300 pl-5 leading-relaxed">
-                    Optional live sync tokens are kept strictly in temporary JavaScript runtime memory and are cleared whenever you refresh or close your browser tab. Local browser storage (<code>localStorage</code>) securely stores your profile state, encrypted password hash, favorites, and settings directly on your device so GameLand works without requiring a backend connection—never for cross-site advertising tracking.
+                    GameLand uses your browser&apos;s local storage (<code>localStorage</code>) strictly on your device to save favorites, recently played history, play counts, volume and panic-key settings, Fish Coins, penguin snacks, and local leaderboard scores. Clearing your browser data resets these local preferences, and nothing is used for cross-site advertising tracking.
                   </p>
                 </div>
 
@@ -483,17 +483,17 @@ export const TermsModal: React.FC<TermsModalProps> = ({
                     <span>3. Children&apos;s Online Privacy Protection Act (15 U.S.C. §§ 6501–6506)</span>
                   </h4>
                   <p className="text-slate-300 pl-5 leading-relaxed">
-                    GameLand does not condition a child&apos;s participation in a game on disclosing more personal information than is reasonably necessary. Parents and legal guardians have the right to inspect or request the deletion of any registered pseudonym or account data associated with their child by contacting the administrators at the official email addresses below.
+                    GameLand does not condition a child&apos;s participation in a game on disclosing more personal information than is reasonably necessary. Parents and legal guardians may contact the administrators at the official email addresses below with any privacy questions or removal requests.
                   </p>
                 </div>
 
                 <div>
                   <h4 className="font-bold text-emerald-300 flex items-center gap-1.5 mb-1">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span>4. Real-Time Online Presence &amp; Data Erasure Requests</span>
+                    <span>4. Zero Live Presence Tracking &amp; Contact Requests</span>
                   </h4>
                   <p className="text-slate-300 pl-5 leading-relaxed">
-                    While signed in with an active session token, the dedicated backend tracks live Socket.IO connection status and the currently opened game title solely for real-time online presence, live coin/VIP updates, and immediate ban/suspension enforcement; disconnecting or signing out immediately ends live presence tracking. Parents or users may submit data inspection or erasure requests to <code>ishaany83@gmail.com</code> (or <code>ishaan.yadav@franklinsabers.org</code>), and verified requests are processed within 48 business hours.
+                    Because GameLand has no login or account sessions, it does not track live online user presence, login streaks, or account activity. Parents or users may submit questions or data requests to <code>ishaany83@gmail.com</code> (or <code>ishaan.yadav@franklinsabers.org</code>), and verified requests are processed within 48 business hours.
                   </p>
                 </div>
               </div>
